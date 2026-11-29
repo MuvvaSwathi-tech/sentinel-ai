@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sentinelai.core.database import get_db
@@ -15,3 +16,12 @@ def ingest_event(payload: EventCreate, db: Session = Depends(get_db)) -> Event:
     db.commit()
     db.refresh(event)
     return event
+
+
+@router.get("", response_model=list[EventRead])
+def list_events(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> list[Event]:
+    statement = select(Event).order_by(Event.received_at.desc()).limit(limit)
+    return list(db.scalars(statement).all())
