@@ -5,8 +5,8 @@ from sqlalchemy import engine_from_config, pool
 
 from sentinelai.core.config import get_settings
 from sentinelai.core.database import Base
-from sentinelai.domain.event import Event
-from sentinelai.domain.incident import Incident
+from sentinelai.domain import event as _event
+from sentinelai.domain import incident as _incident
 
 config = context.config
 if config.config_file_name is not None:
