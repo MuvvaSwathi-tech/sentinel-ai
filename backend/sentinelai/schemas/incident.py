@@ -1,0 +1,31 @@
+from datetime import datetime, timezone
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from sentinelai.domain.incident import IncidentSeverity, IncidentStatus
+
+
+class IncidentCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(min_length=1, max_length=4000)
+    service_name: str = Field(min_length=1, max_length=100)
+    severity: IncidentSeverity = IncidentSeverity.MEDIUM
+    status: IncidentStatus = IncidentStatus.OPEN
+    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class IncidentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    description: str
+    service_name: str
+    severity: IncidentSeverity
+    status: IncidentStatus
+    started_at: datetime
+    resolved_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
