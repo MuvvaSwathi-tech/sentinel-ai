@@ -2,51 +2,96 @@
 
 **Autonomous Production Incident Detection & Investigation Platform**
 
-SentinelAI is an AIOps engineering project that ingests application telemetry, detects incidents, correlates related events, and uses AI agents to investigate likely root causes and recommend safe remediation.
+SentinelAI is an AIOps engineering project that ingests application telemetry, detects incidents, correlates related events, and uses a LangGraph workflow to investigate likely root causes and recommend safe remediation.
 
-> The initial version uses a local demo environment. Connections to real production systems require authorized access and explicit configuration. Remediation will remain human-approved.
+> The initial version uses a local demo environment. Connections to real production systems require authorized access and explicit configuration. Remediation remains human-approved.
 
-## Project goals
+## Implemented
 
-- Ingest structured application events and health signals.
-- Detect incidents using configurable rules and thresholds.
-- Group related events into an incident timeline.
-- Investigate incidents with specialized AI agents and evidence-backed findings.
-- Retrieve relevant historical incidents and runbooks.
-- Require human approval before remediation actions.
-- Provide an operational dashboard and auditable activity history.
+- FastAPI backend with PostgreSQL persistence and Alembic migrations.
+- Structured event ingestion and event listing endpoints.
+- Incident creation and listing endpoints.
+- Rule-based incident detection: at least five error/critical events for one service in a rolling five-minute window.
+- Active incident deduplication by service.
+- Local simulated payment service with configurable failure mode.
+- LangGraph workflow with triage, log investigation, metrics analysis, root-cause hypothesis, and resolution recommendation nodes.
+- Investigation results persisted on the incident record.
 
-## Planned milestones
+## Local setup
 
-1. **Foundation:** repository structure, local development services, API skeleton.
-2. **Incident engine:** event ingestion, detection rules, deduplication, severity, lifecycle.
-3. **Demo environment:** sample services and reproducible failure scenarios.
-4. **Agentic investigation:** LangGraph workflow, log analysis, root-cause hypotheses, verification.
-5. **Knowledge retrieval:** runbooks and incident history search.
-6. **Dashboard:** live incident list, timeline, agent activity, evidence, approvals.
-7. **Hardening:** tests, observability, security, documentation, deployment.
+Requirements: Python 3.11+, Docker Desktop / Docker Engine.
 
-## Repository layout
+```powershell
+Copy-Item .env.example .env
+docker compose up -d postgres redis
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn sentinelai.main:app --app-dir backend --reload
+```
 
-- `backend/` — API, domain logic, persistence, integrations, and agent workflows.
-- `frontend/` — web dashboard.
-- `demo/` — sample services and failure scenarios for local demonstrations.
-- `infra/` — local infrastructure and deployment assets.
-- `docs/` — architecture, API, and development documentation.
-- `tests/` — automated tests.
+Open http://localhost:8000/docs for the API.
 
-## Local development
+## Run the end-to-end demo
 
-The initial scaffold is being established. Setup instructions will be added as the API and frontend foundations are implemented.
+In another terminal:
+
+```powershell
+pip install -r demo/requirements.txt
+uvicorn payment_service:app --app-dir demo --reload --port 8001
+```
+
+Enable simulated payment failures:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8001/admin/failure -ContentType "application/json" -Body '{"enabled":true}'
+```
+
+Send at least five payment requests within five minutes:
+
+```powershell
+1..6 | ForEach-Object {
+  try {
+    Invoke-RestMethod -Method Post -Uri http://localhost:8001/pay -ContentType "application/json" -Body "{\"order_id\":\"demo-$_\",\"amount\":1499}"
+  } catch {}
+}
+```
+
+Run detection:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/detection/run
+```
+
+List incidents at http://localhost:8000/api/v1/incidents. Copy an incident ID and invoke its investigation route:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/incidents/INCIDENT_UUID/investigate
+```
+
+Replace `INCIDENT_UUID` with the actual incident ID.
+
+## Tests
+
+```powershell
+pytest
+```
+
+The tests are committed but must be run in your local environment to confirm the complete setup.
+
+## Current limitations / next milestones
+
+- The investigation nodes currently use deterministic analysis; connect an LLM provider for natural-language reasoning in a later iteration.
+- The RAG knowledge base and pgvector retrieval are not implemented yet.
+- Metrics are carried as event attributes in the demo; a dedicated metrics pipeline is future work.
+- The frontend dashboard, approval UI, and recovery verification are not implemented yet.
+- The demo payment service is a simulator, not a real payment processor.
 
 ## Safety principles
 
 - Read-only monitoring by default.
 - No production credentials committed to source control.
 - Secrets supplied through environment variables.
-- AI findings must cite supporting evidence and distinguish facts from hypotheses.
+- AI findings must distinguish facts from hypotheses and cite evidence.
 - Human approval required before executing remediation.
-
-## License
-
-TBD.
