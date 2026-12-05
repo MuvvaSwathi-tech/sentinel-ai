@@ -27,5 +27,15 @@ class IncidentRead(BaseModel):
     status: IncidentStatus
     started_at: datetime
     resolved_at: datetime | None
+    event_ids: list[str]
+    detection_reason: str | None
+    investigation: dict[str, Any] | None
     created_at: datetime
     updated_at: datetime
+
+
+class DetectionRunRead(BaseModel):
+    scanned_events: int
+    incidents_created: int
+    incident_ids: list[UUID]
+    message: str
