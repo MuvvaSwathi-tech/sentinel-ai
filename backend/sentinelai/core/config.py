@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://sentinel:change-me@localhost:5432/sentinelai"
     redis_url: str = "redis://localhost:6379/0"
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: str = ""
+    azure_openai_embedding_deployment: str = ""
+    azure_openai_api_version: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
