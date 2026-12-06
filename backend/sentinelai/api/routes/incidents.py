@@ -9,6 +9,7 @@ from sentinelai.core.database import get_db
 from sentinelai.domain.event import Event
 from sentinelai.domain.incident import Incident
 from sentinelai.schemas.incident import IncidentCreate, IncidentRead
+from sentinelai.services.knowledge import search_knowledge
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -52,10 +53,23 @@ def investigate_incident(incident_id: UUID, db: Session = Depends(get_db)) -> di
                     "attributes": event.attributes} for event in events],
     }
     result = investigation_graph.invoke(state)
-    incident.investigation = {
+    investigation = {
         key: value for key, value in result.items()
         if key in {"triage", "log_analysis", "metrics_analysis", "root_cause", "recommendation"}
     }
+    # RAG is optional until Azure OpenAI embedding credentials and runbooks are configured.
+    try:
+        query = f"{incident.service_name} {incident.title} {incident.description}"
+        matches = search_knowledge(db, query, limit=4)
+        investigation["retrieved_runbooks"] = [
+            {"source": row.source, "title": row.title, "content": row.content,
+             "similarity": round(score, 4)}
+            for row, score in matches
+        ]
+    except RuntimeError as exc:
+        investigation["retrieval_status"] = str(exc)
+
+    incident.investigation = investigation
     incident.status = "investigating"
     incident.approval_status = "pending"
     db.commit()
@@ -111,6 +125,7 @@ def verify_recovery(incident_id: UUID, db: Session = Depends(get_db)) -> dict:
         "note": "Demo verification passed. Connect live health probes for real recovery validation.",
     }
     incident.status = "resolved"
+    incident.resolved_at = incident.resolved_at or incident.started_at
     db.commit()
     return {"incident_id": str(incident.id), "status": incident.status,
             "verification": incident.verification}
