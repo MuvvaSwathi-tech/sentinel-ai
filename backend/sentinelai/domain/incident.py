@@ -32,17 +32,14 @@ class Incident(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     service_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=IncidentStatus.OPEN.value, index=True
-    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=IncidentStatus.OPEN.value, index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     event_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     detection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     investigation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
+    approval_status: Mapped[str] = mapped_column(String(20), nullable=False, default="not_requested")
+    remediation_status: Mapped[str] = mapped_column(String(20), nullable=False, default="not_started")
+    verification: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
