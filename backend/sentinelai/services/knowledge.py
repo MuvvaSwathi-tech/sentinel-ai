@@ -8,9 +8,11 @@ from sentinelai.services.embeddings import embed_text
 
 
 def split_into_chunks(content: str, chunk_size: int = 1200, overlap: int = 150) -> list[str]:
-    normalized = re.sub(r"\\s+", " ", content).strip()
+    normalized = re.sub(r"\s+", " ", content).strip()
     if not normalized:
         return []
+    if chunk_size < 1 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("chunk_size must be positive and overlap must be smaller than chunk_size")
     chunks = []
     start = 0
     while start < len(normalized):
@@ -31,13 +33,8 @@ def ingest_knowledge(db: Session, *, source: str, title: str, content: str) -> l
     if not chunks:
         raise ValueError("Knowledge content must contain non-whitespace text.")
     rows = [
-        KnowledgeChunk(
-            source=source,
-            title=title,
-            content=chunk,
-            chunk_index=index,
-            embedding=embed_text(chunk),
-        )
+        KnowledgeChunk(source=source, title=title, content=chunk, chunk_index=index,
+                       embedding=embed_text(chunk))
         for index, chunk in enumerate(chunks)
     ]
     db.add_all(rows)
@@ -51,8 +48,6 @@ def search_knowledge(db: Session, query: str, limit: int = 5) -> list[tuple[Know
     query_vector = embed_text(query)
     distance = KnowledgeChunk.embedding.cosine_distance(query_vector)
     rows = db.execute(
-        select(KnowledgeChunk, distance.label("distance"))
-        .order_by(distance)
-        .limit(limit)
+        select(KnowledgeChunk, distance.label("distance")).order_by(distance).limit(limit)
     ).all()
     return [(chunk, max(0.0, 1.0 - float(distance_value))) for chunk, distance_value in rows]
