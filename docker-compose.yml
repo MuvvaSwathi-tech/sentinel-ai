@@ -6,10 +6,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-sentinelai}
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinel} -d ${POSTGRES_DB:-sentinelai}"]
       interval: 5s
@@ -19,15 +17,45 @@ services:
   redis:
     image: redis:7-alpine
     container_name: sentinelai-redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
+    ports: ["6379:6379"]
+    volumes: [redis_data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: sentinelai-api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-sentinelai}
+    ports: ["8000:8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "alembic upgrade head && uvicorn sentinelai.main:app --host 0.0.0.0 --port 8000 --app-dir backend"]
+
+  payment-demo:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+    container_name: sentinelai-payment-demo
+    environment:
+      SENTINEL_API_URL: http://api:8000/api/v1/events
+    ports: ["8001:8000"]
+    depends_on: [api]
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: sentinelai-dashboard
+    ports: ["5173:80"]
+    depends_on: [api]
 
 volumes:
   postgres_data:
