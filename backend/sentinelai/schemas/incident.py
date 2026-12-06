@@ -18,7 +18,6 @@ class IncidentCreate(BaseModel):
 
 class IncidentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: UUID
     title: str
     description: str
@@ -30,6 +29,9 @@ class IncidentRead(BaseModel):
     event_ids: list[str]
     detection_reason: str | None
     investigation: dict[str, Any] | None
+    approval_status: str
+    remediation_status: str
+    verification: dict[str, Any] | None
     created_at: datetime
     updated_at: datetime
 
