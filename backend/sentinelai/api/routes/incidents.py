@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -125,7 +126,7 @@ def verify_recovery(incident_id: UUID, db: Session = Depends(get_db)) -> dict:
         "note": "Demo verification passed. Connect live health probes for real recovery validation.",
     }
     incident.status = "resolved"
-    incident.resolved_at = incident.resolved_at or incident.started_at
+    incident.resolved_at = datetime.now(timezone.utc)
     db.commit()
     return {"incident_id": str(incident.id), "status": incident.status,
             "verification": incident.verification}
